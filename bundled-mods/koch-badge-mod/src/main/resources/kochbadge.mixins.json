@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "dev.koch.badge.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "PlayerListHudMixin",
+    "EntityRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "kochbadge",
+  "version": "${version}",
+  "name": "koch Badge",
+  "description": "Adds a bold 'k' badge next to koch launcher players in Tab and overhead nametags.",
+  "authors": ["leverfall_"],
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.koch.badge.KochBadgeClient"
+    ]
+  },
+  "mixins": [
+    "kochbadge.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": ">=1.21.4",
+    "java": ">=21"
+  }
+}

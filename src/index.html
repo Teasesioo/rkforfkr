@@ -1,0 +1,1898 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>koch — Minecraft Launcher (Rust)</title>
+  <link rel="icon" type="image/png" href="./assets/taskbar-icon.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #16181c;
+      --bg-rail: #111316;
+      --bg-card: #1f2228;
+      --bg-card-hover: #262a31;
+      --bg-input: #111316;
+      --border: #2e323b;
+      --text-main: #f3f4f6;
+      --text-muted: #9ba3b0;
+      --accent: #38bdf8;
+      --accent-2: #f472b6;
+      --accent-text: #0c0e12;
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: var(--bg-base);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .surface-rail { background: var(--bg-rail); border-color: var(--border); }
+    .surface-base { background: var(--bg-base); }
+    .surface-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+    }
+    .surface-card-hover:hover {
+      background: var(--bg-card-hover);
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    }
+    .surface-input {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+    }
+    .surface-input::placeholder { color: var(--text-muted); opacity: 0.7; }
+    .surface-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+    }
+    .text-main { color: var(--text-main); }
+    .text-muted { color: var(--text-muted); }
+    .border-theme { border-color: var(--border); }
+
+    .accent-text-gradient {
+      background: linear-gradient(120deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .btn-accent {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: var(--accent-text);
+      font-weight: 700;
+      transition: filter 0.15s ease, transform 0.12s ease;
+    }
+    .btn-accent:hover { filter: brightness(1.08); }
+    .btn-accent:active { transform: scale(0.98); }
+
+    .btn-soft {
+      background: color-mix(in srgb, var(--text-main) 6%, transparent);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-soft:hover {
+      background: color-mix(in srgb, var(--text-main) 11%, transparent);
+      border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+    }
+
+    /* Modrinth-style ultra-slim rail icon button */
+    .rail-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      color: var(--text-muted);
+      transition: background 0.15s ease, color 0.15s ease, border-radius 0.15s ease;
+    }
+    .rail-btn:hover {
+      background: color-mix(in srgb, var(--text-main) 8%, transparent);
+      color: var(--text-main);
+    }
+    .rail-btn.active {
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+      color: var(--accent);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+    .rail-btn.active::before {
+      content: '';
+      position: absolute;
+      left: -10px;
+      top: 10px;
+      bottom: 10px;
+      width: 3px;
+      border-radius: 0 4px 4px 0;
+      background: linear-gradient(180deg, var(--accent), var(--accent-2));
+    }
+
+    .tab-pill {
+      position: relative;
+      color: var(--text-muted);
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    .tab-pill:hover { color: var(--text-main); }
+    .tab-pill.active {
+      color: var(--accent-text);
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      font-weight: 700;
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      text-align: left;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .filter-row:hover {
+      background: color-mix(in srgb, var(--text-main) 6%, transparent);
+      color: var(--text-main);
+    }
+    .filter-row.active {
+      background: color-mix(in srgb, var(--accent) 15%, transparent);
+      color: var(--text-main);
+      font-weight: 600;
+    }
+    .filter-check {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1.5px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: var(--bg-input);
+    }
+    .filter-row.active .filter-check {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    input[type="color"] {
+      -webkit-appearance: none;
+      appearance: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 38px;
+      height: 30px;
+      padding: 2px;
+      background: var(--bg-input);
+      cursor: pointer;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch { border: none; border-radius: 5px; }
+
+    input[type="range"] { accent-color: var(--accent); }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--text-muted) 28%, transparent);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: color-mix(in srgb, var(--accent) 55%, transparent);
+      background-clip: content-box;
+    }
+
+
+    /* === Smooth UI Animations & Micro-Interactions === */
+    @keyframes viewEnter {
+      0% { opacity: 0; transform: translateY(10px) scale(0.992); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes cardSlideIn {
+      0% { opacity: 0; transform: translateY(12px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes modalBackdropIn {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+    @keyframes modalCardIn {
+      0% { opacity: 0; transform: translateY(14px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes modalCardOut {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(8px) scale(0.96); }
+    }
+    @keyframes rippleExpand {
+      0% { transform: translate(-50%, -50%) scale(0); opacity: 0.42; }
+      100% { transform: translate(-50%, -50%) scale(2.8); opacity: 0; }
+    }
+    @keyframes checkPop {
+      0% { transform: scale(0.7); }
+      55% { transform: scale(1.2); }
+      100% { transform: scale(1); }
+    }
+    @keyframes toastIn {
+      0% { opacity: 0; transform: translateX(24px) scale(0.94); }
+      100% { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    @keyframes toastOut {
+      0% { opacity: 1; transform: translateX(0) scale(1); }
+      100% { opacity: 0; transform: translateX(20px) scale(0.92); }
+    }
+    @keyframes launchPulse {
+      0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+      50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent-2) 0%, transparent); }
+    }
+    @keyframes railIndicatorIn {
+      0% { transform: scaleY(0.2); opacity: 0; }
+      100% { transform: scaleY(1); opacity: 1; }
+    }
+    @keyframes drawerUp {
+      0% { opacity: 0; transform: translateY(16px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    body.no-anim *, body.no-anim *::before, body.no-anim *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    .view-enter {
+      animation: viewEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .card-enter {
+      animation: cardSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .surface-card-hover {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+    .surface-card-hover:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--accent) 28%, rgba(0, 0, 0, 0.55));
+    }
+
+    .modal-backdrop {
+      animation: modalBackdropIn 0.18s ease-out both;
+    }
+    .modal-card {
+      animation: modalCardIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .modal-card.closing {
+      animation: modalCardOut 0.16s ease-in both;
+    }
+
+    .rail-btn:active { transform: scale(0.92); }
+    .rail-btn.active::before {
+      animation: railIndicatorIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .filter-row.active .filter-check {
+      animation: checkPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .filter-row:active { transform: scale(0.98); }
+
+    .btn-accent, .btn-soft, .rail-btn, .tab-pill, .preset-btn {
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-accent.is-launching {
+      animation: launchPulse 1.2s ease-in-out infinite;
+    }
+    .btn-soft:active, .tab-pill:active, .preset-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ripple-dot {
+      position: absolute;
+      width: 90px;
+      height: 90px;
+      border-radius: 999px;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, color-mix(in srgb, var(--accent) 35%, transparent) 60%, transparent 100%);
+      animation: rippleExpand 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .toast-in { animation: toastIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .toast-out { animation: toastOut 0.2s ease-in both; }
+
+    #consoleDrawer:not(.hidden) {
+      animation: drawerUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    #brandHomeBtn:active img { transform: scale(0.9); }
+    #brandHomeBtn img { transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <canvas id="snowCanvas" class="pointer-events-none fixed inset-0 z-30 h-full w-full"></canvas>
+  <div class="flex h-screen flex-col overflow-hidden surface-base">
+    <!-- Modrinth App Top Titlebar (slim, crisp) -->
+    <header data-tauri-drag-region class="surface-rail flex h-11 shrink-0 items-center justify-between gap-2 border-b pl-3 pr-0 select-none">
+      <!-- Left: Brand logo + koch wordmark (exact Modrinth top-left placement) -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="brandHomeBtn" type="button" class="flex items-center gap-2 rounded-lg px-1.5 py-0.5 hover:bg-white/5 transition">
+          <span class="accent-text-gradient text-lg font-extrabold tracking-tight leading-none">koch</span>
+        </button>
+
+        <div class="hidden sm:flex items-center gap-1 text-muted pl-1">
+          <button id="navBackBtn" type="button" title="Назад" class="rounded-md p-1 hover:bg-white/10 hover:text-main">
+            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <span id="topbarCrumb" class="text-xs font-medium text-muted px-1">Discover</span>
+          <span class="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold" style="background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);">Rust</span>
+        </div>
+      </div>
+
+      <!-- Center-Right: Active instance + Quick Launch -->
+      <div class="flex items-center gap-2">
+        <button id="activeInstPill" type="button" class="btn-soft hidden md:flex items-center gap-2 rounded-lg px-2.5 py-1 text-xs">
+          <span class="h-2 w-2 rounded-full" style="background: linear-gradient(135deg, var(--accent), var(--accent-2));"></span>
+          <span id="activeInstName" class="max-w-[130px] truncate font-semibold">Vanilla+ 26.3</span>
+          <span id="activeInstMeta" class="font-mono text-[10px] text-muted">26.3 • Java 25</span>
+        </button>
+
+        <button id="quickPlayBtn" type="button" class="btn-accent flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs">
+          <svg class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <span id="playBtnText" data-i18n="play">Играть</span>
+        </button>
+
+        <button id="langToggleTopBtn" type="button" title="Язык / Language" class="btn-soft rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-bold">RU</button>
+        <button id="openThemeModalTopBtn" type="button" data-i18n-title="colors_title" title="Сменить цвета интерфейса" class="btn-soft flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs">
+          <span class="h-3 w-3 rounded-full" style="background: linear-gradient(135deg, var(--accent), var(--accent-2));"></span>
+          <span class="hidden sm:inline" data-i18n="colors">Цвета</span>
+        </button>
+
+        <!-- Custom Frameless Window Controls (inside launcher) -->
+        <div class="ml-1 flex h-11 items-center border-l border-theme">
+          <button id="winMinBtn" type="button" title="Minimize" class="flex h-11 w-10 items-center justify-center text-muted transition hover:bg-white/10 hover:text-main">
+            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M5 12h14"/></svg>
+          </button>
+          <button id="winMaxBtn" type="button" title="Maximize" class="flex h-11 w-10 items-center justify-center text-muted transition hover:bg-white/10 hover:text-main">
+            <svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/></svg>
+          </button>
+          <button id="winCloseBtn" type="button" title="Close" class="flex h-11 w-11 items-center justify-center text-muted transition hover:bg-rose-500 hover:text-white">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Thin Launch Progress Strip -->
+    <div id="launchBar" class="hidden h-0.5 w-full overflow-hidden surface-rail">
+      <div id="launchBarFill" class="h-full w-0 transition-all duration-300" style="background: linear-gradient(90deg, var(--accent), var(--accent-2));"></div>
+    </div>
+
+    <!-- Body: Slim Modrinth Icon Rail + Main View -->
+    <div class="flex min-h-0 flex-1 overflow-hidden">
+      <!-- Slim Icon Rail (Modrinth App signature left bar) -->
+      <aside class="surface-rail flex w-[72px] shrink-0 flex-col items-center border-r py-3 gap-2">
+        <!-- Lunar Client-style launcher emblem at top of left rail -->
+        <button id="railEmblemBtn" type="button" title="koch" class="group relative flex flex-col items-center gap-1 focus:outline-none mb-0.5">
+          <div class="relative flex h-12 w-12 items-center justify-center rounded-2xl p-[2px] transition-transform duration-200 group-hover:scale-105 group-active:scale-95" style="background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--accent) 55%, transparent), 0 4px 16px -4px color-mix(in srgb, var(--accent-2) 45%, transparent);">
+            <img src="./assets/koch-logo.png" alt="koch emblem" class="h-full w-full rounded-[14px] object-cover object-top" />
+          </div>
+          <span class="accent-text-gradient text-[11px] font-extrabold tracking-tight leading-none">koch</span>
+        </button>
+        <div class="mb-1 h-px w-9" style="background: var(--border);"></div>
+        <button type="button" data-nav="home" title="Главная" class="rail-btn">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+        </button>
+        <button type="button" data-nav="discover" title="Поиск (Discover)" class="rail-btn active">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="m14.8 9.2-1.8 4.6-4.6 1.8 1.8-4.6 4.6-1.8Z"/></svg>
+        </button>
+        <button type="button" data-nav="library" title="Библиотека" class="rail-btn">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+        </button>
+
+        <div class="my-1 h-px w-8" style="background: var(--border);"></div>
+
+        <!-- Quick Instance Icons -->
+        <div id="railInstances" class="flex flex-col items-center gap-2 overflow-y-auto max-h-[42vh] px-1"></div>
+
+        <button id="railNewInstanceBtn" type="button" title="Новый профиль" class="rail-btn" style="border: 1px dashed var(--border);">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+        </button>
+
+        <div class="mt-auto flex flex-col items-center gap-2 pt-2">
+          <button id="railThemeBtn" type="button" title="Настроить цвета интерфейса" class="rail-btn">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3A3.7 3.7 0 0 0 21 10.7C21 6.4 17 3 12 3Z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/><circle cx="16.5" cy="11" r="1"/></svg>
+          </button>
+          <button id="toggleConsoleBtn" type="button" title="Консоль Rust" class="rail-btn">
+            <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4 17 6-6-6-6M12 19h8"/></svg>
+          </button>
+          <button type="button" data-nav="settings" title="Настройки" class="rail-btn">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.66.26 1.19.81 1.51 1.5H21a2 2 0 1 1 0 4h-.09c-.69.01-1.26.4-1.51 1Z"/></svg>
+          </button>
+          <img src="./assets/koch-logo.png" alt="profile" id="railAvatarBtn" title="Аккаунт" class="mt-1 h-8 w-8 cursor-pointer rounded-full object-cover object-top ring-1 ring-white/20 hover:opacity-90" />
+        </div>
+      </aside>
+
+      <!-- Main Content Scroll Area -->
+      <main class="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+        <!-- ================= VIEW: DISCOVER (exact Modrinth layout) ================= -->
+        <section id="view-discover" class="mx-auto max-w-[1280px] space-y-4">
+          <!-- Top Type Tabs (exact Modrinth pill bar) -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="surface-card flex flex-wrap items-center gap-1 rounded-xl p-1" id="typeTabs">
+              <button type="button" data-type="mod" class="tab-pill active rounded-lg px-3.5 py-1.5 text-xs font-semibold" data-i18n="tab_mod">Моды</button>
+              <button type="button" data-type="modpack" class="tab-pill rounded-lg px-3.5 py-1.5 text-xs font-semibold" data-i18n="tab_modpack">Модпаки</button>
+              <button type="button" data-type="resourcepack" class="tab-pill rounded-lg px-3.5 py-1.5 text-xs font-semibold" data-i18n="tab_resourcepack">Ресурспаки</button>
+              <button type="button" data-type="shader" class="tab-pill rounded-lg px-3.5 py-1.5 text-xs font-semibold" data-i18n="tab_shader">Шейдеры</button>
+              <button type="button" data-type="datapack" class="tab-pill rounded-lg px-3.5 py-1.5 text-xs font-semibold" data-i18n="tab_datapack">Датапаки</button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <span id="apiStatusBadge" class="surface-card inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium text-muted">
+                <span class="h-1.5 w-1.5 rounded-full" style="background: var(--accent);"></span>
+                Modrinth API
+              </span>
+              <button id="toggleFiltersBtn" type="button" class="btn-soft rounded-lg px-3 py-1.5 text-xs font-semibold lg:hidden" data-i18n="filters">Фильтры</button>
+            </div>
+          </div>
+
+          <!-- Exact Modrinth 2-column grid: Left Filters (250px) + Right Results -->
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-[248px_1fr]">
+            <!-- LEFT FILTER SIDEBAR (Modrinth exact style) -->
+            <aside id="filterPanel" class="hidden lg:block space-y-3">
+              <!-- Game Version -->
+              <div class="surface-card rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between px-1">
+                  <span class="text-xs font-bold text-main" data-i18n="game_versions">Версии игры</span>
+                  <span id="javaHintBadge" class="font-mono text-[10px] font-semibold" style="color: var(--accent);">Java</span>
+                </div>
+                <select id="versionSelect" class="surface-input w-full rounded-lg px-2.5 py-1.5 text-xs font-medium">
+                  <option value="" data-i18n="all_versions_opt">Все версии</option>
+                </select>
+                <div id="versionQuickList" class="max-h-44 space-y-0.5 overflow-y-auto pr-1"></div>
+              </div>
+
+              <!-- Loaders -->
+              <div class="surface-card rounded-2xl p-3 space-y-1.5">
+                <div class="px-1 text-xs font-bold text-main" data-i18n="loaders">Загрузчики</div>
+                <div id="loaderList" class="space-y-0.5"></div>
+              </div>
+
+              <!-- Categories -->
+              <div class="surface-card rounded-2xl p-3 space-y-1.5">
+                <div class="px-1 text-xs font-bold text-main" data-i18n="categories">Категории</div>
+                <div id="categoryList" class="space-y-0.5"></div>
+              </div>
+
+              <!-- Environment -->
+              <div class="surface-card rounded-2xl p-3 space-y-1.5">
+                <div class="px-1 text-xs font-bold text-main" data-i18n="environment">Среда</div>
+                <div class="space-y-0.5" id="envList">
+                  <button type="button" data-env="client" class="filter-row">
+                    <span class="filter-check"></span><span>Client</span>
+                  </button>
+                  <button type="button" data-env="server" class="filter-row">
+                    <span class="filter-check"></span><span>Server</span>
+                  </button>
+                </div>
+              </div>
+
+              <button id="resetFiltersBtn" type="button" class="btn-soft w-full rounded-xl py-2 text-xs font-semibold" data-i18n="reset_filters">Сбросить фильтры</button>
+            </aside>
+
+            <!-- RIGHT RESULTS COLUMN -->
+            <div class="min-w-0 space-y-3">
+              <!-- Search + Sort Toolbar (exact Modrinth flat bar) -->
+              <div class="surface-card flex flex-col gap-2.5 rounded-2xl p-2.5 sm:flex-row sm:items-center">
+                <div class="relative flex-1">
+                  <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+                  <input id="searchInput" type="text" data-i18n-ph="search_ph" placeholder="Поиск модов, модпаков, шейдеров..." class="surface-input w-full rounded-xl py-2 pl-9 pr-8 text-sm" />
+                  <button id="clearSearchBtn" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-main text-base leading-none">×</button>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="hidden sm:inline text-xs text-muted" data-i18n="sort_by">Сортировка</span>
+                  <select id="sortSelect" class="surface-input rounded-xl px-3 py-2 text-xs font-medium">
+                    <option value="relevance" data-i18n="sort_rel">По релевантности</option>
+                    <option value="downloads" data-i18n="sort_dl">По скачиваниям</option>
+                    <option value="follows" data-i18n="sort_fol">По подписчикам</option>
+                    <option value="newest" data-i18n="sort_new">Новые</option>
+                    <option value="updated" data-i18n="sort_upd">Обновлённые</option>
+                  </select>
+                  <button id="searchGoBtn" type="button" class="btn-accent rounded-xl px-4 py-2 text-xs" data-i18n="search">Найти</button>
+                </div>
+              </div>
+
+              <!-- Active filters & count -->
+              <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div id="activeFiltersRow" class="flex flex-wrap items-center gap-1.5"></div>
+                <span id="resultsMeta" class="font-mono text-[11px] text-muted">Loading...</span>
+              </div>
+
+              <!-- Modrinth-style Flat Project Cards -->
+              <div id="resultsContainer" class="space-y-2.5"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= VIEW: HOME ================= -->
+        <section id="view-home" class="hidden mx-auto max-w-[1160px] space-y-5">
+          <div class="surface-card rounded-2xl p-6 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-center gap-4">
+              <img src="./assets/koch-logo.png" alt="koch" class="h-16 w-16 rounded-2xl object-cover object-top" style="box-shadow: 0 0 0 2px var(--accent);" />
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="accent-text-gradient text-3xl font-extrabold tracking-tight leading-none">koch</h2>
+                  <span class="rounded-md px-2 py-0.5 font-mono text-[10px] font-bold" style="background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);">RUST / TAURI v2</span>
+                </div>
+                
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-nav-jump="discover" class="btn-accent rounded-xl px-4 py-2 text-xs" data-i18n="open_discover">Открыть поиск</button>
+              <button type="button" id="homeThemeBtn" class="btn-soft rounded-xl px-4 py-2 text-xs font-semibold" data-i18n="customize_colors">Настроить цвета</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="mb-2.5 flex items-center justify-between px-1">
+              <h3 class="text-sm font-bold text-main" data-i18n="jump_back">Недавние сборки</h3>
+              <button type="button" data-nav-jump="library" class="text-xs font-semibold hover:underline" style="color: var(--accent);" data-i18n="all_instances">Все сборки →</button>
+            </div>
+            <div id="homeInstancesGrid" class="grid grid-cols-1 gap-3 md:grid-cols-3"></div>
+          </div>
+        </section>
+
+        <!-- ================= VIEW: LIBRARY ================= -->
+        <section id="view-library" class="hidden mx-auto max-w-[1160px] space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold text-main" data-i18n="library">Библиотека</h2>
+              <p class="text-xs text-muted"><span data-i18n="lib_sub">Ваши сборки Minecraft с автоподбором Java 8 / 16 / 17 / 21 / 25.</span></p>
+            </div>
+            <button id="libNewInstBtn" type="button" class="btn-accent rounded-xl px-4 py-2 text-xs" data-i18n="create_inst">+ Новый профиль</button>
+          </div>
+          <div id="libraryGrid" class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"></div>
+        </section>
+
+        <!-- ================= VIEW: SETTINGS (including full color studio) ================= -->
+        <section id="view-settings" class="hidden mx-auto max-w-3xl space-y-4">
+          <div class="surface-card rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-base font-bold text-main" data-i18n="ui_colors">Цвета интерфейса</h2>
+                <p class="text-xs text-muted" data-i18n="ui_colors_sub">Выберите готовый пресет или настройте каждый цвет вручную.</p>
+              </div>
+              <button id="settingsResetThemeBtn" type="button" class="btn-soft rounded-lg px-3 py-1.5 text-xs font-semibold" data-i18n="reset">Сбросить</button>
+            </div>
+            <div id="settingsPresetGrid" class="grid grid-cols-2 gap-2.5 sm:grid-cols-3"></div>
+            <div id="settingsCustomPickers" class="grid grid-cols-2 gap-3 pt-2 border-t border-theme sm:grid-cols-3"></div>
+          </div>
+
+          <div class="surface-card rounded-2xl p-5 flex items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-main" data-i18n="lang_title">Язык лаунчера</h2>
+              <p class="text-xs text-muted" data-i18n="lang_sub">Переключение интерфейса между русским и английским.</p>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" data-set-lang="ru" class="lang-btn rounded-xl px-3.5 py-2 text-xs font-bold">Русский</button>
+              <button type="button" data-set-lang="en" class="lang-btn rounded-xl px-3.5 py-2 text-xs font-bold">English</button>
+            </div>
+          </div>
+
+          <div class="surface-card rounded-2xl p-5 space-y-4">
+            <h2 class="text-base font-bold text-main" data-i18n="profile_java">Профиль и Java</h2>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label for="nicknameInput" class="mb-1.5 block text-xs font-semibold text-muted" data-i18n="nickname">Никнейм (оффлайн)</label>
+                <input id="nicknameInput" type="text" value="koch_player" class="surface-input w-full rounded-xl px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <div class="mb-1.5 flex justify-between text-xs">
+                  <span class="font-semibold text-muted" data-i18n="default_ram">RAM по умолчанию</span>
+                  <span id="defaultRamVal" class="font-mono font-bold" style="color: var(--accent);">4096 МБ</span>
+                </div>
+                <input id="defaultRamSlider" type="range" min="1024" max="16384" step="512" value="4096" class="w-full" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between rounded-xl border border-theme surface-input px-3.5 py-2.5">
+              <div>
+                <div class="text-xs font-semibold text-main" data-i18n="anim_title">Анимации интерфейса</div>
+                <div class="text-[11px] text-muted" data-i18n="anim_sub">Плавные переходы окон, волны при клике и появление карточек</div>
+              </div>
+              <button type="button" id="toggleAnimBtn" class="btn-accent rounded-lg px-3 py-1.5 text-xs">Вкл</button>
+            </div>
+            <div class="flex items-center justify-between rounded-xl border border-theme surface-input px-3.5 py-2.5">
+              <div>
+                <div class="text-xs font-semibold text-main" data-i18n="snow_title">Снег в интерфейсе</div>
+                <div class="text-[11px] text-muted" data-i18n="snow_sub">Мягкие падающие снежинки поверх фона лаунчера</div>
+              </div>
+              <button type="button" id="toggleSnowBtn" class="btn-accent rounded-lg px-3 py-1.5 text-xs">Вкл</button>
+            </div>
+            <div class="surface-input rounded-xl p-3 font-mono text-[11px] space-y-1">
+              <div class="flex justify-between"><span style="color: var(--accent-2);">26.1 — 26.3</span><span class="text-muted">Java 25</span></div>
+              <div class="flex justify-between"><span style="color: var(--accent);">1.20.5 — 1.21.11</span><span class="text-muted">Java 21</span></div>
+              <div class="flex justify-between"><span class="text-main">1.18 — 1.20.4</span><span class="text-muted">Java 17</span></div>
+              <div class="flex justify-between"><span class="text-main">1.17 — 1.17.1</span><span class="text-muted">Java 16</span></div>
+              <div class="flex justify-between"><span class="text-muted">1.0 — 1.16.5 (1.12.2, 1.8.9, 1.7.10)</span><span class="text-muted">Java 8</span></div>
+            </div>
+          </div>
+
+          <div class="surface-card rounded-2xl px-5 py-3.5 text-center text-xs font-semibold text-muted">
+            made by <span class="accent-text-gradient font-bold">leverfall_</span>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Collapsible Rust Console Drawer -->
+    <div id="consoleDrawer" class="hidden shrink-0 border-t border-theme surface-rail">
+      <div class="flex items-center justify-between border-b border-theme px-4 py-1.5 text-xs">
+        <div class="flex items-center gap-2 font-mono" style="color: var(--accent);">
+          <span class="h-2 w-2 rounded-full" style="background: var(--accent-2);"></span>
+          <span>koch-core::launcher (Rust stdout)</span>
+        </div>
+        <div class="flex items-center gap-3 text-muted">
+          <button id="clearConsoleBtn" type="button" class="hover:text-main" data-i18n="clear">Очистить</button>
+          <button id="closeConsoleBtn" type="button" class="hover:text-main" data-i18n="hide">Скрыть</button>
+        </div>
+      </div>
+      <pre id="consoleLog" class="h-32 overflow-y-auto px-4 py-2 font-mono text-[11px] leading-relaxed text-muted"></pre>
+    </div>
+  </div>
+
+  <!-- Modal: Quick Theme / Color Customizer -->
+  <div id="themeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+    <div class="surface-card w-full max-w-lg rounded-2xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-main" data-i18n="palette_title">Палитра интерфейса</h3>
+          <p class="text-xs text-muted" data-i18n="palette_sub">Меняет цвета всего лаунчера мгновенно и сохраняет выбор.</p>
+        </div>
+        <button type="button" data-close-modal="themeModal" class="text-muted hover:text-main text-xl leading-none">×</button>
+      </div>
+      <div id="modalPresetGrid" class="grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
+      <div id="modalCustomPickers" class="grid grid-cols-2 gap-3 border-t border-theme pt-3 sm:grid-cols-3"></div>
+      <div class="flex items-center justify-between pt-1">
+        <button type="button" id="modalResetThemeBtn" class="btn-soft rounded-xl px-3.5 py-2 text-xs font-semibold" data-i18n="reset_default">Сбросить (голубо-розовый)</button>
+        <button type="button" data-close-modal="themeModal" class="btn-accent rounded-xl px-4 py-2 text-xs" data-i18n="done">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: New Instance -->
+  <div id="newInstanceModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+    <div class="surface-card w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-main" data-i18n="create_inst_title">Новый профиль</h3>
+        <button type="button" data-close-modal="newInstanceModal" class="text-muted hover:text-main text-xl leading-none">×</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label for="newInstName" class="mb-1 block text-xs font-semibold text-muted">Название</label>
+          <input id="newInstName" type="text" placeholder="Например: PvP 26.3" class="surface-input w-full rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="newInstVersion" class="mb-1 block text-xs font-semibold text-muted">Версия</label>
+            <select id="newInstVersion" class="surface-input w-full rounded-xl px-3 py-2 text-xs"></select>
+          </div>
+          <div>
+            <label for="newInstLoader" class="mb-1 block text-xs font-semibold text-muted">Загрузчик</label>
+            <select id="newInstLoader" class="surface-input w-full rounded-xl px-3 py-2 text-xs">
+              <option value="fabric">Fabric</option>
+              <option value="neoforge">NeoForge</option>
+              <option value="forge">Forge</option>
+              <option value="quilt">Quilt</option>
+              <option value="vanilla">Vanilla</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <div class="mb-1 flex justify-between text-xs">
+            <span class="font-semibold text-muted">RAM</span>
+            <span id="newInstRamLabel" class="font-mono" style="color: var(--accent);">4096 МБ</span>
+          </div>
+          <input id="newInstRam" type="range" min="1024" max="16384" step="512" value="4096" class="w-full" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close-modal="newInstanceModal" class="btn-soft rounded-xl px-4 py-2 text-xs font-semibold" data-i18n="cancel">Отмена</button>
+        <button type="button" id="confirmNewInstBtn" class="btn-accent rounded-xl px-4 py-2 text-xs" data-i18n="create">Создать</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Install Project -->
+  <div id="installModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+    <div class="surface-card w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-main" data-i18n="install_to_inst">Установить в профиль</h3>
+        <button type="button" data-close-modal="installModal" class="text-muted hover:text-main text-xl leading-none">×</button>
+      </div>
+      <div id="installProjectSummary" class="surface-input flex items-center gap-3 rounded-xl p-3"></div>
+      <div id="installTargetList" class="max-h-56 space-y-2 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // === Color Themes (Presets + Live Custom Pickers) ===
+    const THEME_PRESETS = [
+      {
+        id: 'koch-bp', name: 'koch (голубо-розовый)',
+        vars: { base: '#16181c', rail: '#111316', card: '#1f2228', cardHover: '#262a31', input: '#111316', border: '#2e323b', text: '#f3f4f6', muted: '#9ba3b0', accent: '#38bdf8', accent2: '#f472b6', accentText: '#0c0e12' }
+      },
+      {
+        id: 'modrinth-green', name: 'Modrinth Classic',
+        vars: { base: '#16181c', rail: '#111316', card: '#1f2228', cardHover: '#262a31', input: '#111316', border: '#2e323b', text: '#f3f4f6', muted: '#9ba3b0', accent: '#1bd96a', accent2: '#1bd96a', accentText: '#0b140f' }
+      },
+      {
+        id: 'oled-dark', name: 'OLED Black',
+        vars: { base: '#000000', rail: '#070709', card: '#111216', cardHover: '#191b22', input: '#0a0a0d', border: '#23262e', text: '#f8fafc', muted: '#8b949e', accent: '#38bdf8', accent2: '#c084fc', accentText: '#05070a' }
+      },
+      {
+        id: 'sakura', name: 'Sakura Pink',
+        vars: { base: '#191318', rail: '#120d11', card: '#241b22', cardHover: '#2e222b', input: '#120d11', border: '#3d2c38', text: '#fdf2f8', muted: '#c4a4b8', accent: '#f472b6', accent2: '#fb7185', accentText: '#1a0b12' }
+      },
+      {
+        id: 'cyber-cyan', name: 'Ice Cyan',
+        vars: { base: '#0f172a', rail: '#0b1120', card: '#162036', cardHover: '#1d2b47', input: '#0b1120', border: '#263554', text: '#f1f5f9', muted: '#94a3b8', accent: '#22d3ee', accent2: '#60a5fa', accentText: '#041219' }
+      },
+      {
+        id: 'light', name: 'Modrinth Light',
+        vars: { base: '#f3f4f6', rail: '#e7e9ee', card: '#ffffff', cardHover: '#f8f9fb', input: '#f0f2f5', border: '#d8dce3', text: '#16181c', muted: '#5a6472', accent: '#0ea5e9', accent2: '#ec4899', accentText: '#ffffff' }
+      },
+    ];
+
+    const PICKER_FIELDS = [
+      { key: 'accent', label: 'Акцент 1' },
+      { key: 'accent2', label: 'Акцент 2' },
+      { key: 'base', label: 'Фон окна' },
+      { key: 'card', label: 'Карточки' },
+      { key: 'rail', label: 'Панель' },
+      { key: 'text', label: 'Текст' },
+    ];
+
+    // === Minecraft Versions (1.20 -> 26.3) ===
+    const MC_VERSIONS = [
+      // 26.x (Java 25)
+      { id: '26.3', group: '26.x', java: 25, label: '26.3' },
+      { id: '26.2', group: '26.x', java: 25, label: '26.2' },
+      { id: '26.1.2', group: '26.x', java: 25, label: '26.1.2' },
+      { id: '26.1.1', group: '26.x', java: 25, label: '26.1.1' },
+      { id: '26.1', group: '26.x', java: 25, label: '26.1' },
+      // 1.21.x (Java 21)
+      { id: '1.21.11', group: '1.21.x', java: 21, label: '1.21.11' },
+      { id: '1.21.10', group: '1.21.x', java: 21, label: '1.21.10' },
+      { id: '1.21.9', group: '1.21.x', java: 21, label: '1.21.9' },
+      { id: '1.21.8', group: '1.21.x', java: 21, label: '1.21.8' },
+      { id: '1.21.7', group: '1.21.x', java: 21, label: '1.21.7' },
+      { id: '1.21.6', group: '1.21.x', java: 21, label: '1.21.6' },
+      { id: '1.21.5', group: '1.21.x', java: 21, label: '1.21.5' },
+      { id: '1.21.4', group: '1.21.x', java: 21, label: '1.21.4' },
+      { id: '1.21.3', group: '1.21.x', java: 21, label: '1.21.3' },
+      { id: '1.21.2', group: '1.21.x', java: 21, label: '1.21.2' },
+      { id: '1.21.1', group: '1.21.x', java: 21, label: '1.21.1' },
+      { id: '1.21', group: '1.21.x', java: 21, label: '1.21' },
+      // 1.20.x
+      { id: '1.20.6', group: '1.20.x', java: 21, label: '1.20.6' },
+      { id: '1.20.5', group: '1.20.x', java: 21, label: '1.20.5' },
+      { id: '1.20.4', group: '1.20.x', java: 17, label: '1.20.4' },
+      { id: '1.20.3', group: '1.20.x', java: 17, label: '1.20.3' },
+      { id: '1.20.2', group: '1.20.x', java: 17, label: '1.20.2' },
+      { id: '1.20.1', group: '1.20.x', java: 17, label: '1.20.1' },
+      { id: '1.20', group: '1.20.x', java: 17, label: '1.20' },
+      // 1.18 – 1.19 (Java 17)
+      { id: '1.19.4', group: '1.17–1.19', java: 17, label: '1.19.4' },
+      { id: '1.19.3', group: '1.17–1.19', java: 17, label: '1.19.3' },
+      { id: '1.19.2', group: '1.17–1.19', java: 17, label: '1.19.2' },
+      { id: '1.19', group: '1.17–1.19', java: 17, label: '1.19' },
+      { id: '1.18.2', group: '1.17–1.19', java: 17, label: '1.18.2' },
+      { id: '1.18.1', group: '1.17–1.19', java: 17, label: '1.18.1' },
+      { id: '1.18', group: '1.17–1.19', java: 17, label: '1.18' },
+      { id: '1.17.1', group: '1.17–1.19', java: 16, label: '1.17.1' },
+      { id: '1.17', group: '1.17–1.19', java: 16, label: '1.17' },
+      // 1.13 – 1.16 (Java 8)
+      { id: '1.16.5', group: '1.13–1.16', java: 8, label: '1.16.5' },
+      { id: '1.16.4', group: '1.13–1.16', java: 8, label: '1.16.4' },
+      { id: '1.15.2', group: '1.13–1.16', java: 8, label: '1.15.2' },
+      { id: '1.14.4', group: '1.13–1.16', java: 8, label: '1.14.4' },
+      { id: '1.13.2', group: '1.13–1.16', java: 8, label: '1.13.2' },
+      // Classic 1.0 – 1.12 (Java 8)
+      { id: '1.12.2', group: '1.0–1.12', java: 8, label: '1.12.2' },
+      { id: '1.11.2', group: '1.0–1.12', java: 8, label: '1.11.2' },
+      { id: '1.10.2', group: '1.0–1.12', java: 8, label: '1.10.2' },
+      { id: '1.9.4', group: '1.0–1.12', java: 8, label: '1.9.4' },
+      { id: '1.8.9', group: '1.0–1.12', java: 8, label: '1.8.9' },
+      { id: '1.7.10', group: '1.0–1.12', java: 8, label: '1.7.10' },
+      { id: '1.6.4', group: '1.0–1.12', java: 8, label: '1.6.4' },
+      { id: '1.5.2', group: '1.0–1.12', java: 8, label: '1.5.2' },
+      { id: '1.4.7', group: '1.0–1.12', java: 8, label: '1.4.7' },
+      { id: '1.3.2', group: '1.0–1.12', java: 8, label: '1.3.2' },
+      { id: '1.2.5', group: '1.0–1.12', java: 8, label: '1.2.5' },
+      { id: '1.1', group: '1.0–1.12', java: 8, label: '1.1' },
+      { id: '1.0', group: '1.0–1.12', java: 8, label: '1.0' },
+    ];
+
+    const LOADERS = [
+      { id: 'fabric', label: 'Fabric' },
+      { id: 'neoforge', label: 'NeoForge' },
+      { id: 'forge', label: 'Forge' },
+      { id: 'quilt', label: 'Quilt' },
+    ];
+
+    const CATEGORIES = [
+      { id: 'optimization', label: 'Optimization' },
+      { id: 'utility', label: 'Utility' },
+      { id: 'decoration', label: 'Decoration' },
+      { id: 'adventure', label: 'Adventure' },
+      { id: 'technology', label: 'Technology' },
+      { id: 'magic', label: 'Magic' },
+      { id: 'combat', label: 'Combat' },
+    ];
+
+    const FALLBACK_CATALOG = [
+      {
+        project_id: 'koch-badge', project_type: 'mod', title: 'koch Badge', author: 'leverfall_',
+        description: 'Встроенный клиентский мод koch: рисует голубую букву k слева от ника в Tab и над головой игрока.',
+        downloads: 1, follows: 1,
+        categories: ['utility', 'fabric'],
+        versions: ['1.21.4', '1.21.11', '26.1', '26.2', '26.3'],
+        client_side: 'required', server_side: 'unsupported',
+        color: 'linear-gradient(135deg,#38bdf8,#f472b6)', abbr: 'k'
+      },
+      {
+        project_id: 'sodium', project_type: 'mod', title: 'Sodium', author: 'jellysquid3',
+        description: 'The fastest and most compatible rendering optimization mod for Minecraft.',
+        downloads: 78500000, follows: 145000,
+        categories: ['optimization', 'fabric', 'neoforge'],
+        versions: ['1.20', '1.20.1', '1.20.4', '1.20.6', '1.21', '1.21.1', '1.21.4', '1.21.11', '26.1', '26.2', '26.3'],
+        client_side: 'required', server_side: 'unsupported',
+        color: '#22c55e', abbr: 'So'
+      },
+      {
+        project_id: 'iris', project_type: 'mod', title: 'Iris Shaders', author: 'coderbot',
+        description: 'A modern shader pack loader for Minecraft intended to be compatible with existing OptiFine shader packs.',
+        downloads: 52300000, follows: 98000,
+        categories: ['optimization', 'decoration', 'fabric', 'neoforge'],
+        versions: ['1.20.1', '1.20.4', '1.21', '1.21.1', '1.21.4', '1.21.11', '26.1', '26.2', '26.3'],
+        client_side: 'required', server_side: 'unsupported',
+        color: '#ec4899', abbr: 'Ir'
+      },
+      {
+        project_id: 'lithium', project_type: 'mod', title: 'Lithium', author: 'jellysquid3',
+        description: 'No-compromises game logic optimization mod. Useful for both clients and servers.',
+        downloads: 46100000, follows: 82000,
+        categories: ['optimization', 'utility', 'fabric', 'neoforge'],
+        versions: ['1.20', '1.20.1', '1.20.4', '1.21', '1.21.1', '1.21.4', '1.21.11', '26.2', '26.3'],
+        client_side: 'optional', server_side: 'required',
+        color: '#6366f1', abbr: 'Li'
+      },
+      {
+        project_id: 'fabric-api', project_type: 'mod', title: 'Fabric API', author: 'modmuss50',
+        description: 'Lightweight and modular API providing common hooks and intercompatibility measures utilized by mods.',
+        downloads: 112000000, follows: 132000,
+        categories: ['utility', 'fabric'],
+        versions: ['1.20', '1.20.1', '1.20.2', '1.20.4', '1.20.6', '1.21', '1.21.1', '1.21.4', '1.21.8', '1.21.11', '26.1', '26.1.2', '26.2', '26.3'],
+        client_side: 'required', server_side: 'required',
+        color: '#38bdf8', abbr: 'FA'
+      },
+      {
+        project_id: 'create', project_type: 'mod', title: 'Create', author: 'simibubi',
+        description: 'Aesthetic Technology that empowers the Player with rotational force, trains and automation.',
+        downloads: 29400000, follows: 110000,
+        categories: ['technology', 'decoration', 'neoforge', 'forge', 'fabric'],
+        versions: ['1.20.1', '1.21.1', '1.21.4'],
+        client_side: 'required', server_side: 'required',
+        color: '#f59e0b', abbr: 'Cr'
+      },
+      {
+        project_id: 'e4mc', project_type: 'mod', title: 'e4mc', author: 'vgskye',
+        description: 'Open a LAN server to anyone, anywhere, anytime with zero port forwarding.',
+        downloads: 12400000, follows: 44000,
+        categories: ['utility', 'fabric', 'forge', 'neoforge', 'quilt'],
+        versions: ['1.20', '1.20.1', '1.20.4', '1.21', '1.21.1', '1.21.11', '26.1', '26.2', '26.3'],
+        client_side: 'required', server_side: 'unsupported',
+        color: '#14b8a6', abbr: 'e4'
+      },
+      {
+        project_id: 'modmenu', project_type: 'mod', title: 'Mod Menu', author: 'Prospector',
+        description: 'Adds a mod menu to view the list of mods you have installed.',
+        downloads: 61500000, follows: 91000,
+        categories: ['utility', 'fabric', 'quilt'],
+        versions: ['1.20.1', '1.20.4', '1.21', '1.21.1', '1.21.4', '1.21.11', '26.1', '26.2', '26.3'],
+        client_side: 'required', server_side: 'unsupported',
+        color: '#a855f7', abbr: 'MM'
+      },
+      {
+        project_id: 'fabulously-optimized', project_type: 'modpack', title: 'Fabulously Optimized', author: 'robotkoer',
+        description: 'Simple Minecraft modpack focusing on performance and graphics enhancements.',
+        downloads: 24900000, follows: 74000,
+        categories: ['optimization', 'fabric'],
+        versions: ['1.20.1', '1.20.4', '1.21.1', '1.21.4', '1.21.11', '26.1', '26.2', '26.3'],
+        client_side: 'required', server_side: 'unsupported',
+        color: '#0ea5e9', abbr: 'FO'
+      },
+      {
+        project_id: 'complementary-reimagined', project_type: 'shader', title: 'Complementary Reimagined', author: 'EminGT',
+        description: 'Preserving the elements of Minecraft with exceptional quality, detail, and performance.',
+        downloads: 34200000, follows: 89000,
+        categories: ['decoration', 'optimization'],
+        versions: ['1.20', '1.20.1', '1.20.4', '1.21', '1.21.1', '1.21.4', '1.21.11', '26.1', '26.2', '26.3'],
+        client_side: 'required', server_side: 'unsupported',
+        color: '#f472b6', abbr: 'CR'
+      },
+      {
+        project_id: 'fresh-animations', project_type: 'resourcepack', title: 'Fresh Animations', author: 'FreshLX',
+        description: 'Make your game like the trailers! Dynamic animated entities to freshen your Minecraft experience.',
+        downloads: 28800000, follows: 77000,
+        categories: ['decoration'],
+        versions: ['1.20.1', '1.20.4', '1.21', '1.21.1', '1.21.4', '1.21.11', '26.1', '26.2', '26.3'],
+        client_side: 'required', server_side: 'unsupported',
+        color: '#fb7185', abbr: 'FA'
+      },
+      {
+        project_id: 'terralith', project_type: 'datapack', title: 'Terralith', author: 'StardustLabs',
+        description: 'Overhaul the Overworld with 95+ brand-new biomes using only vanilla blocks.',
+        downloads: 18400000, follows: 52000,
+        categories: ['adventure', 'decoration', 'fabric', 'forge', 'neoforge'],
+        versions: ['1.20.1', '1.20.4', '1.21', '1.21.1', '1.21.4', '1.21.11', '26.2', '26.3'],
+        client_side: 'optional', server_side: 'required',
+        color: '#10b981', abbr: 'Te'
+      },
+    ];
+
+    const state = {
+      view: 'discover',
+      projectType: 'mod',
+      query: '',
+      sort: 'relevance',
+      version: '',
+      loaders: new Set(),
+      categories: new Set(),
+      env: new Set(),
+      defaultRam: 4096,
+      nickname: 'koch_player',
+      isRunning: false,
+      launchTimer: null,
+      selectedInstanceId: 'inst-263',
+      lastResults: [],
+      activeThemeId: 'koch-bp',
+      themeVars: { ...THEME_PRESETS[0].vars },
+      instances: [
+        { id: 'inst-263', name: 'Vanilla+ 26.3', version: '26.3', loader: 'fabric', ram: 6144, mods: ['koch Badge', 'Sodium', 'Iris Shaders', 'Fabric API'], lastPlayed: 'Сегодня, 20:41' },
+        { id: 'inst-12111', name: 'Survival Co-op', version: '1.21.11', loader: 'neoforge', ram: 4096, mods: ['Lithium', 'e4mc'], lastPlayed: 'Вчера' },
+        { id: 'inst-1201', name: 'Create Classic', version: '1.20.1', loader: 'forge', ram: 8192, mods: ['Create'], lastPlayed: '3 дня назад' },
+      ],
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem('koch_modrinth_state_v2') || 'null');
+      if (saved) {
+        if (Array.isArray(saved.instances) && saved.instances.length) state.instances = saved.instances;
+        if (saved.nickname) state.nickname = saved.nickname;
+        if (saved.defaultRam) state.defaultRam = saved.defaultRam;
+        if (saved.selectedInstanceId) state.selectedInstanceId = saved.selectedInstanceId;
+        if (saved.themeVars) state.themeVars = { ...state.themeVars, ...saved.themeVars };
+        if (saved.activeThemeId) state.activeThemeId = saved.activeThemeId;
+      }
+    } catch (_) {}
+
+    function persistState() {
+      try {
+        localStorage.setItem('koch_modrinth_state_v2', JSON.stringify({
+          instances: state.instances,
+          nickname: state.nickname,
+          defaultRam: state.defaultRam,
+          selectedInstanceId: state.selectedInstanceId,
+          activeThemeId: state.activeThemeId,
+          themeVars: state.themeVars,
+        }));
+      } catch (_) {}
+    }
+
+    function hexLuminance(hex) {
+      const clean = (hex || '#000000').replace('#', '');
+      if (clean.length !== 6) return 0;
+      const r = parseInt(clean.slice(0, 2), 16) / 255;
+      const g = parseInt(clean.slice(2, 4), 16) / 255;
+      const b = parseInt(clean.slice(4, 6), 16) / 255;
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    function applyTheme(vars, presetId = 'custom') {
+      state.themeVars = { ...state.themeVars, ...vars };
+      state.activeThemeId = presetId;
+      const v = state.themeVars;
+      const root = document.documentElement.style;
+      root.setProperty('--bg-base', v.base);
+      root.setProperty('--bg-rail', v.rail);
+      root.setProperty('--bg-card', v.card);
+      root.setProperty('--bg-card-hover', v.cardHover || v.card);
+      root.setProperty('--bg-input', v.input || v.rail);
+      root.setProperty('--border', v.border);
+      root.setProperty('--text-main', v.text);
+      root.setProperty('--text-muted', v.muted);
+      root.setProperty('--accent', v.accent);
+      root.setProperty('--accent-2', v.accent2);
+      const lum = hexLuminance(v.accent);
+      root.setProperty('--accent-text', lum > 0.45 ? '#0b0d11' : '#ffffff');
+      persistState();
+      syncThemeUI();
+    }
+
+    function renderThemeControls() {
+      const buildPresets = (containerId) => {
+        const el = document.getElementById(containerId);
+        el.innerHTML = THEME_PRESETS.map(p => `
+          <button type="button" data-preset="${p.id}" class="preset-btn flex items-center gap-2 rounded-xl border border-theme p-2.5 text-left transition hover:opacity-90" style="background:${p.vars.card}; color:${p.vars.text};">
+            <span class="flex h-6 w-6 shrink-0 rounded-lg" style="background:linear-gradient(135deg, ${p.vars.accent}, ${p.vars.accent2});"></span>
+            <span class="truncate text-xs font-semibold">${p.name}</span>
+          </button>
+        `).join('');
+        el.querySelectorAll('[data-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const p = THEME_PRESETS.find(x => x.id === btn.dataset.preset);
+            if (p) {
+              applyTheme(p.vars, p.id);
+              showToast(`Тема: ${p.name}`);
+            }
+          });
+        });
+      };
+
+      const buildPickers = (containerId) => {
+        const el = document.getElementById(containerId);
+        el.innerHTML = PICKER_FIELDS.map(f => `
+          <label class="flex items-center justify-between gap-2 rounded-xl border border-theme px-3 py-2 surface-input">
+            <span class="text-xs font-medium text-muted">${f.label}</span>
+            <input type="color" data-color-key="${f.key}" value="${state.themeVars[f.key] || '#38bdf8'}" />
+          </label>
+        `).join('');
+        el.querySelectorAll('[data-color-key]').forEach(inp => {
+          inp.addEventListener('input', () => {
+            const k = inp.dataset.colorKey;
+            const patch = { [k]: inp.value };
+            if (k === 'rail') patch.input = inp.value;
+            if (k === 'card') patch.cardHover = inp.value;
+            applyTheme(patch, 'custom');
+          });
+        });
+      };
+
+      buildPresets('modalPresetGrid');
+      buildPresets('settingsPresetGrid');
+      buildPickers('modalCustomPickers');
+      buildPickers('settingsCustomPickers');
+      syncThemeUI();
+    }
+
+    function syncThemeUI() {
+      document.querySelectorAll('[data-preset]').forEach(btn => {
+        const active = btn.dataset.preset === state.activeThemeId;
+        btn.style.boxShadow = active ? `0 0 0 2px var(--accent)` : 'none';
+      });
+      document.querySelectorAll('[data-color-key]').forEach(inp => {
+        const val = state.themeVars[inp.dataset.colorKey];
+        if (val && inp.value.toLowerCase() !== val.toLowerCase()) inp.value = val;
+      });
+    }
+
+    function javaForVersion(ver) {
+      const f = MC_VERSIONS.find(v => v.id === ver);
+      if (f) return f.java;
+      if (ver.startsWith('26.')) return 25;
+      if (ver.startsWith('1.21') || ver === '1.20.5' || ver === '1.20.6') return 21;
+      if (ver.startsWith('1.18') || ver.startsWith('1.19') || ver.startsWith('1.20')) return 17;
+      if (ver.startsWith('1.17')) return 16;
+      return 8;
+    }
+
+    function fmtNum(n) {
+      if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+      return String(n);
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function logConsole(line, level = 'INFO') {
+      const el = document.getElementById('consoleLog');
+      if (!el) return;
+      const now = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+      el.textContent += `[${now}] [${level}] ${line}\n`;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastContainer');
+      const div = document.createElement('div');
+      div.className = 'surface-card toast-in pointer-events-auto rounded-xl px-4 py-2 text-xs font-semibold text-main shadow-xl';
+      div.style.borderColor = 'var(--accent)';
+      div.textContent = msg;
+      box.appendChild(div);
+      setTimeout(() => {
+        div.classList.remove('toast-in');
+        div.classList.add('toast-out');
+        setTimeout(() => div.remove(), 210);
+      }, 2400);
+    }
+
+    // === Filters (Modrinth exact checkbox rows) ===
+    function initFiltersUI() {
+      const verSelect = document.getElementById('versionSelect');
+      const newInstVer = document.getElementById('newInstVersion');
+      ['26.x', '1.21.x', '1.20.x', '1.17–1.19', '1.13–1.16', '1.0–1.12'].forEach(g => {
+        const og1 = document.createElement('optgroup'); og1.label = `Minecraft ${g}`;
+        const og2 = document.createElement('optgroup'); og2.label = `Minecraft ${g}`;
+        MC_VERSIONS.filter(v => v.group === g).forEach(v => {
+          og1.appendChild(new Option(`${v.label} (Java ${v.java})`, v.id));
+          og2.appendChild(new Option(`${v.label} (Java ${v.java})`, v.id));
+        });
+        verSelect.appendChild(og1);
+        newInstVer.appendChild(og2);
+      });
+
+      const vList = document.getElementById('versionQuickList');
+      vList.innerHTML = ['26.3','26.2','26.1','1.21.11','1.21.4','1.21.1','1.20.4','1.20.1','1.19.4','1.18.2','1.16.5','1.12.2','1.8.9','1.7.10'].map(v => `
+        <button type="button" data-qver="${v}" class="filter-row">
+          <span class="filter-check"></span>
+          <span class="font-mono text-xs">${v}</span>
+          <span class="ml-auto font-mono text-[10px] opacity-65">J${javaForVersion(v)}</span>
+        </button>
+      `).join('');
+      vList.querySelectorAll('[data-qver]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const v = btn.dataset.qver;
+          state.version = state.version === v ? '' : v;
+          verSelect.value = state.version;
+          syncFilterRows();
+          runSearch();
+        });
+      });
+
+      const lList = document.getElementById('loaderList');
+      lList.innerHTML = LOADERS.map(l => `
+        <button type="button" data-loader="${l.id}" class="filter-row">
+          <span class="filter-check"></span><span>${l.label}</span>
+        </button>
+      `).join('');
+      lList.querySelectorAll('[data-loader]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.loader;
+          state.loaders.has(id) ? state.loaders.delete(id) : state.loaders.add(id);
+          syncFilterRows(); runSearch();
+        });
+      });
+
+      const cList = document.getElementById('categoryList');
+      cList.innerHTML = CATEGORIES.map(c => `
+        <button type="button" data-cat="${c.id}" class="filter-row">
+          <span class="filter-check"></span><span>${c.label}</span>
+        </button>
+      `).join('');
+      cList.querySelectorAll('[data-cat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.cat;
+          state.categories.has(id) ? state.categories.delete(id) : state.categories.add(id);
+          syncFilterRows(); runSearch();
+        });
+      });
+
+      document.querySelectorAll('#envList [data-env]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const e = btn.dataset.env;
+          state.env.has(e) ? state.env.delete(e) : state.env.add(e);
+          syncFilterRows(); runSearch();
+        });
+      });
+    }
+
+    function syncFilterRows() {
+      const checkSvg = '<svg class="h-2.5 w-2.5" fill="none" stroke="currentColor" stroke-width="3.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7"/></svg>';
+      document.getElementById('javaHintBadge').textContent = state.version ? `Java ${javaForVersion(state.version)}` : '1.20–26.3';
+
+      document.querySelectorAll('[data-qver]').forEach(b => {
+        const on = b.dataset.qver === state.version;
+        b.classList.toggle('active', on);
+        b.querySelector('.filter-check').innerHTML = on ? checkSvg : '';
+      });
+      document.querySelectorAll('[data-loader]').forEach(b => {
+        const on = state.loaders.has(b.dataset.loader);
+        b.classList.toggle('active', on);
+        b.querySelector('.filter-check').innerHTML = on ? checkSvg : '';
+      });
+      document.querySelectorAll('[data-cat]').forEach(b => {
+        const on = state.categories.has(b.dataset.cat);
+        b.classList.toggle('active', on);
+        b.querySelector('.filter-check').innerHTML = on ? checkSvg : '';
+      });
+      document.querySelectorAll('#envList [data-env]').forEach(b => {
+        const on = state.env.has(b.dataset.env);
+        b.classList.toggle('active', on);
+        b.querySelector('.filter-check').innerHTML = on ? checkSvg : '';
+      });
+
+      const row = document.getElementById('activeFiltersRow');
+      const pills = [];
+      if (state.version) pills.push(`<span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-mono border border-theme surface-card text-main">${state.version} <button type="button" data-clear-ver="1" class="text-muted hover:text-main">×</button></span>`);
+      state.loaders.forEach(l => pills.push(`<span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] border border-theme surface-card text-main">${l} <button type="button" data-clear-loader="${l}" class="text-muted hover:text-main">×</button></span>`));
+      state.categories.forEach(c => pills.push(`<span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] border border-theme surface-card text-main">${c} <button type="button" data-clear-cat="${c}" class="text-muted hover:text-main">×</button></span>`));
+      row.innerHTML = pills.join('');
+      row.querySelectorAll('[data-clear-ver]').forEach(b => b.addEventListener('click', () => { state.version = ''; document.getElementById('versionSelect').value = ''; syncFilterRows(); runSearch(); }));
+      row.querySelectorAll('[data-clear-loader]').forEach(b => b.addEventListener('click', () => { state.loaders.delete(b.dataset.clearLoader); syncFilterRows(); runSearch(); }));
+      row.querySelectorAll('[data-clear-cat]').forEach(b => b.addEventListener('click', () => { state.categories.delete(b.dataset.clearCat); syncFilterRows(); runSearch(); }));
+    }
+
+    // === Modrinth Search ===
+    let searchAbort = null;
+    async function runSearch() {
+      const container = document.getElementById('resultsContainer');
+      const meta = document.getElementById('resultsMeta');
+      const badge = document.getElementById('apiStatusBadge');
+      if (searchAbort) searchAbort.abort();
+      searchAbort = new AbortController();
+
+      const facets = [[`project_type:${state.projectType}`]];
+      if (state.version) facets.push([`versions:${state.version}`]);
+      if (state.loaders.size > 0) facets.push([...state.loaders].map(l => `categories:${l}`));
+      if (state.categories.size > 0) facets.push([...state.categories].map(c => `categories:${c}`));
+      if (state.env.has('client')) facets.push(['client_side:required', 'client_side:optional']);
+      if (state.env.has('server')) facets.push(['server_side:required', 'server_side:optional']);
+
+      const params = new URLSearchParams({ query: state.query, limit: '15', index: state.sort, facets: JSON.stringify(facets) });
+
+      try {
+        const res = await fetch(`https://api.modrinth.com/v2/search?${params.toString()}`, { signal: searchAbort.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const hits = (data.hits || []).map(h => ({
+          project_id: h.project_id, project_type: h.project_type, title: h.title, author: h.author,
+          description: h.description, downloads: h.downloads || 0, follows: h.follows || 0,
+          icon_url: h.icon_url || '', categories: h.display_categories || h.categories || [],
+          versions: h.versions || [], color: 'var(--accent)', abbr: (h.title || '?').slice(0, 2),
+        }));
+        state.lastResults = hits;
+        badge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Modrinth Live`;
+        meta.textContent = `${(data.total_hits || hits.length).toLocaleString('ru-RU')} results`;
+        renderResults(hits);
+        logConsole(`Modrinth API OK: "${state.query || '*'}" -> ${hits.length}`);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        const q = state.query.trim().toLowerCase();
+        const hits = FALLBACK_CATALOG.filter(item => {
+          if (item.project_type !== state.projectType) return false;
+          if (q && !(item.title.toLowerCase().includes(q) || item.description.toLowerCase().includes(q) || item.author.toLowerCase().includes(q))) return false;
+          if (state.version && !item.versions.includes(state.version)) return false;
+          if (state.loaders.size > 0 && ![...state.loaders].some(l => item.categories.includes(l))) return false;
+          if (state.categories.size > 0 && ![...state.categories].some(c => item.categories.includes(c))) return false;
+          if (state.env.has('client') && item.client_side === 'unsupported') return false;
+          if (state.env.has('server') && item.server_side === 'unsupported') return false;
+          return true;
+        });
+        if (state.sort === 'downloads') hits.sort((a, b) => b.downloads - a.downloads);
+        else if (state.sort === 'follows') hits.sort((a, b) => b.follows - a.follows);
+        state.lastResults = hits;
+        badge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full" style="background: var(--accent-2);"></span> Local catalog`;
+        meta.textContent = `${hits.length} results (offline)`;
+        renderResults(hits);
+      }
+    }
+
+    function renderResults(hits) {
+      const container = document.getElementById('resultsContainer');
+      if (!hits.length) {
+        container.innerHTML = `<div class="surface-card rounded-2xl p-10 text-center"><div class="text-sm font-bold text-main">No projects found</div><div class="mt-1 text-xs text-muted">Try adjusting your search or version filter.</div></div>`;
+        return;
+      }
+
+      container.innerHTML = hits.map((h, idx) => {
+        const iconHtml = h.icon_url
+          ? `<img src="${escapeHtml(h.icon_url)}" alt="" class="h-16 w-16 sm:h-[76px] sm:w-[76px] shrink-0 rounded-2xl surface-input object-cover" onerror="this.style.display='none'" />`
+          : `<div class="flex h-16 w-16 sm:h-[76px] sm:w-[76px] shrink-0 items-center justify-center rounded-2xl text-xl font-extrabold text-white" style="background:${h.color}">${escapeHtml(h.abbr)}</div>`;
+
+        const mcVersions = (h.versions || []).slice(-3).reverse();
+        const cats = (h.categories || []).slice(0, 4).map(t => `<span class="rounded-md px-2 py-0.5 text-[11px] font-medium text-muted surface-input">${escapeHtml(t)}</span>`).join('');
+
+        return `
+          <article class="surface-card surface-card-hover card-enter flex gap-3.5 rounded-2xl p-3.5" style="animation-delay:${Math.min(idx, 10) * 38}ms">
+            ${iconHtml}
+            <div class="min-w-0 flex-1 flex flex-col justify-between gap-2">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-baseline gap-x-2">
+                    <h3 class="truncate text-[15px] font-bold text-main">${escapeHtml(h.title)}</h3>
+                    <span class="text-xs text-muted">by <span class="underline decoration-dotted">${escapeHtml(h.author)}</span></span>
+                  </div>
+                  <p class="mt-1 line-clamp-2 text-[13px] leading-snug text-muted">${escapeHtml(h.description)}</p>
+                </div>
+                <button type="button" data-install-id="${escapeHtml(h.project_id)}" class="btn-accent shrink-0 flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs">
+                  <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16"/></svg>
+                  <span>Install</span>
+                </button>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${cats}
+                  ${mcVersions.map(v => `<span class="rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold" style="background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);">${escapeHtml(v)}</span>`).join('')}
+                </div>
+                <div class="flex items-center gap-3 text-xs font-medium text-muted">
+                  <span>⬇ ${fmtNum(h.downloads)}</span>
+                  <span>♥ ${fmtNum(h.follows)}</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-install-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const proj = state.lastResults.find(x => x.project_id === btn.dataset.installId);
+          if (proj) openInstallModal(proj);
+        });
+      });
+    }
+
+    function renderInstances() {
+      const active = state.instances.find(i => i.id === state.selectedInstanceId) || state.instances[0];
+      if (active) {
+        state.selectedInstanceId = active.id;
+        document.getElementById('activeInstName').textContent = active.name;
+        document.getElementById('activeInstMeta').textContent = `${active.version} • Java ${javaForVersion(active.version)}`;
+      }
+
+      const rail = document.getElementById('railInstances');
+      rail.innerHTML = state.instances.map(inst => {
+        const isAct = inst.id === state.selectedInstanceId;
+        return `
+          <button type="button" data-select-inst="${inst.id}" title="${escapeHtml(inst.name)} (${inst.version})" class="rail-btn ${isAct ? 'active' : ''}" style="font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;">
+            ${escapeHtml(inst.version.replace('1.', ''))}
+          </button>
+        `;
+      }).join('');
+      rail.querySelectorAll('[data-select-inst]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedInstanceId = btn.dataset.selectInst;
+          persistState(); renderInstances();
+          showToast(`Профиль: ${state.instances.find(i => i.id === state.selectedInstanceId)?.name}`);
+        });
+      });
+
+      const cardHtml = (inst) => {
+        const isAct = inst.id === state.selectedInstanceId;
+        return `
+          <div class="surface-card surface-card-hover flex flex-col justify-between rounded-2xl p-4 transition" style="${isAct ? 'border-color: var(--accent);' : ''}">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-extrabold" style="background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent);">${escapeHtml(inst.version)}</div>
+                  <div class="min-w-0">
+                    <h4 class="truncate text-sm font-bold text-main">${escapeHtml(inst.name)}</h4>
+                    <div class="text-[11px] text-muted">${escapeHtml(inst.loader)} • Java ${javaForVersion(inst.version)} • ${inst.ram} MB</div>
+                  </div>
+                </div>
+                <button type="button" data-del-inst="${inst.id}" class="text-muted hover:text-main px-1">×</button>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-1">
+                ${inst.mods.slice(0, 4).map(m => `<span class="surface-input rounded px-2 py-0.5 text-[10px] text-muted">${escapeHtml(m)}</span>`).join('')}
+                ${inst.mods.length === 0 ? `<span class="text-[11px] text-muted">Пусто</span>` : ''}
+              </div>
+            </div>
+            <div class="mt-4 flex items-center justify-between border-t border-theme pt-3">
+              <span class="text-[10px] text-muted">${escapeHtml(inst.lastPlayed)}</span>
+              <button type="button" data-launch-inst="${inst.id}" class="btn-accent rounded-lg px-3 py-1.5 text-xs">Play</button>
+            </div>
+          </div>
+        `;
+      };
+
+      document.getElementById('homeInstancesGrid').innerHTML = state.instances.slice(0, 3).map(cardHtml).join('');
+      document.getElementById('libraryGrid').innerHTML = state.instances.map(cardHtml).join('');
+
+      document.querySelectorAll('[data-launch-inst]').forEach(b => b.addEventListener('click', () => {
+        state.selectedInstanceId = b.dataset.launchInst; persistState(); renderInstances(); triggerLaunch();
+      }));
+      document.querySelectorAll('[data-del-inst]').forEach(b => b.addEventListener('click', () => {
+        if (state.instances.length <= 1) return showToast('Нельзя удалить последний профиль');
+        state.instances = state.instances.filter(i => i.id !== b.dataset.delInst);
+        if (state.selectedInstanceId === b.dataset.delInst) state.selectedInstanceId = state.instances[0].id;
+        persistState(); renderInstances(); showToast('Профиль удалён');
+      }));
+    }
+
+    function openInstallModal(proj) {
+      document.getElementById('installProjectSummary').innerHTML = `
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-bold text-white" style="background:${proj.color}">${escapeHtml((proj.title||'?').slice(0,2))}</div>
+        <div class="min-w-0">
+          <div class="truncate text-sm font-bold text-main">${escapeHtml(proj.title)}</div>
+          <div class="text-[11px] text-muted">by ${escapeHtml(proj.author)}</div>
+        </div>
+      `;
+      const list = document.getElementById('installTargetList');
+      list.innerHTML = state.instances.map(inst => {
+        const exists = inst.mods.includes(proj.title);
+        return `
+          <button type="button" data-target-inst="${inst.id}" class="surface-input flex w-full items-center justify-between rounded-xl p-3 text-left hover:opacity-90">
+            <div><div class="text-xs font-bold text-main">${escapeHtml(inst.name)}</div><div class="font-mono text-[10px] text-muted">${inst.version} • ${inst.loader}</div></div>
+            <span class="text-xs font-semibold" style="color:${exists ? '#34d399' : 'var(--accent)'}">${exists ? 'Installed' : 'Install'}</span>
+          </button>
+        `;
+      }).join('');
+      list.querySelectorAll('[data-target-inst]').forEach(b => b.addEventListener('click', () => {
+        const inst = state.instances.find(i => i.id === b.dataset.targetInst);
+        if (!inst) return;
+        if (!inst.mods.includes(proj.title)) {
+          inst.mods.push(proj.title); persistState(); renderInstances();
+          logConsole(`Installed "${proj.title}" -> ${inst.name}`);
+          showToast(`"${proj.title}" добавлен в ${inst.name}`);
+        } else showToast(`Уже установлен`);
+        closeModal('installModal');
+      }));
+      openModal('installModal');
+    }
+
+    function setView(view) {
+      state.view = view;
+      document.querySelectorAll('main > section').forEach(sec => {
+        sec.classList.add('hidden');
+        sec.classList.remove('view-enter');
+      });
+      const target = document.getElementById(`view-${view}`);
+      target.classList.remove('hidden');
+      void target.offsetWidth;
+      target.classList.add('view-enter');
+      document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
+      const names = { discover: 'Discover', home: 'Home', library: 'Library', settings: 'Settings' };
+      document.getElementById('topbarCrumb').textContent = names[view] || view;
+    }
+
+    let launchPhase = 'idle'; // 'idle' | 'launching' | 'running'
+    function syncPlayBtnLabel() {
+      const btnText = document.getElementById('playBtnText');
+      if (!btnText) return;
+      if (launchPhase === 'launching') btnText.textContent = t('launching');
+      else if (launchPhase === 'running') btnText.textContent = t('stop');
+      else btnText.textContent = t('play');
+    }
+
+    async function triggerLaunch() {
+      const bar = document.getElementById('launchBar');
+      const fill = document.getElementById('launchBarFill');
+      const drawer = document.getElementById('consoleDrawer');
+      const playBtn = document.getElementById('quickPlayBtn');
+      const inst = state.instances.find(i => i.id === state.selectedInstanceId) || state.instances[0];
+
+      if (state.isRunning) {
+        clearTimeout(state.launchTimer);
+        state.isRunning = false;
+        launchPhase = 'idle';
+        syncPlayBtnLabel();
+        playBtn.classList.remove('is-launching');
+        bar.classList.add('hidden');
+        fill.style.width = '0%';
+        logConsole(`Stopped "${inst.name}"`, 'WARN');
+        showToast(currentLang === 'ru' ? 'Игра остановлена' : 'Game stopped');
+        return;
+      }
+
+      state.isRunning = true;
+      launchPhase = 'launching';
+      syncPlayBtnLabel();
+      playBtn.classList.add('is-launching');
+      drawer.classList.remove('hidden');
+      bar.classList.remove('hidden');
+      fill.style.width = '25%';
+      logConsole(`koch-core::launch -> "${inst.name}" [MC ${inst.version}, ${inst.loader}, Java ${javaForVersion(inst.version)}, ${inst.ram}MB]`);
+
+      const tauriInvoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+      if (tauriInvoke) {
+        try {
+          fill.style.width = '55%';
+          const payload = {
+            id: inst.id,
+            name: inst.name,
+            version: inst.version,
+            loader: inst.loader,
+            ram_mb: inst.ram,
+            mods: inst.mods,
+            last_played: inst.lastPlayed,
+          };
+          const msg = await tauriInvoke('launch_instance', { instance: payload, nickname: state.nickname });
+          fill.style.width = '100%';
+          launchPhase = 'running';
+          syncPlayBtnLabel();
+          playBtn.classList.remove('is-launching');
+          logConsole(String(msg));
+          inst.lastPlayed = currentLang === 'ru' ? 'Только что' : 'Just now';
+          persistState(); renderInstances();
+          showToast(currentLang === 'ru' ? `Запущен ${inst.name}` : `Launched ${inst.name}`);
+        } catch (err) {
+          state.isRunning = false;
+          launchPhase = 'idle';
+          syncPlayBtnLabel();
+          playBtn.classList.remove('is-launching');
+          bar.classList.add('hidden');
+          fill.style.width = '0%';
+          logConsole(`Launch error: ${err}`, 'ERROR');
+          showToast(currentLang === 'ru' ? 'Ошибка запуска (см. консоль)' : 'Launch error (check console)');
+        }
+        return;
+      }
+
+      // Browser preview simulation
+      setTimeout(() => { if (!state.isRunning) return; fill.style.width = '75%'; logConsole(`Preparing ${inst.mods.length} mods for ${state.nickname}...`); }, 600);
+      state.launchTimer = setTimeout(() => {
+        if (!state.isRunning) return;
+        fill.style.width = '100%';
+        launchPhase = 'running';
+        syncPlayBtnLabel();
+        playBtn.classList.remove('is-launching');
+        inst.lastPlayed = currentLang === 'ru' ? 'Только что' : 'Just now';
+        persistState(); renderInstances();
+        logConsole(`Minecraft ${inst.version} running (browser demo preview)`);
+        showToast(currentLang === 'ru' ? `Запущен ${inst.name}` : `Launched ${inst.name}`);
+      }, 1350);
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      const card = m.firstElementChild;
+      m.classList.remove('hidden');
+      m.classList.add('flex', 'modal-backdrop');
+      if (card) { card.classList.remove('closing'); void card.offsetWidth; card.classList.add('modal-card'); }
+    }
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      const card = m.firstElementChild;
+      if (document.body.classList.contains('no-anim') || !card) {
+        m.classList.add('hidden');
+        m.classList.remove('flex', 'modal-backdrop');
+        return;
+      }
+      card.classList.add('closing');
+      setTimeout(() => {
+        m.classList.add('hidden');
+        m.classList.remove('flex', 'modal-backdrop');
+        card.classList.remove('closing', 'modal-card');
+      }, 155);
+    }
+
+    // === Events ===
+    document.querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', () => setView(b.dataset.nav)));
+    document.querySelectorAll('[data-nav-jump]').forEach(b => b.addEventListener('click', () => setView(b.dataset.navJump)));
+    document.getElementById('brandHomeBtn').addEventListener('click', () => setView('home'));
+    document.getElementById('railEmblemBtn').addEventListener('click', () => setView('home'));
+    document.getElementById('navBackBtn').addEventListener('click', () => setView('discover'));
+    document.getElementById('railAvatarBtn').addEventListener('click', () => setView('settings'));
+    document.getElementById('activeInstPill').addEventListener('click', () => setView('library'));
+    document.getElementById('openThemeModalTopBtn').addEventListener('click', () => openModal('themeModal'));
+    document.getElementById('railThemeBtn').addEventListener('click', () => openModal('themeModal'));
+    document.getElementById('homeThemeBtn').addEventListener('click', () => openModal('themeModal'));
+    document.getElementById('toggleFiltersBtn').addEventListener('click', () => document.getElementById('filterPanel').classList.toggle('hidden'));
+
+    document.getElementById('modalResetThemeBtn').addEventListener('click', () => { applyTheme(THEME_PRESETS[0].vars, 'koch-bp'); showToast('Сброшено на голубо-розовый'); });
+    document.getElementById('settingsResetThemeBtn').addEventListener('click', () => { applyTheme(THEME_PRESETS[0].vars, 'koch-bp'); showToast('Сброшено на голубо-розовый'); });
+
+    document.getElementById('typeTabs').querySelectorAll('.tab-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.projectType = btn.dataset.type;
+        runSearch();
+      });
+    });
+
+    const searchInput = document.getElementById('searchInput');
+    const clearBtn = document.getElementById('clearSearchBtn');
+    let dTimer = null;
+    searchInput.addEventListener('input', () => {
+      state.query = searchInput.value; clearBtn.classList.toggle('hidden', !state.query);
+      clearTimeout(dTimer); dTimer = setTimeout(runSearch, 300);
+    });
+    searchInput.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(dTimer); runSearch(); } });
+    clearBtn.addEventListener('click', () => { searchInput.value = ''; state.query = ''; clearBtn.classList.add('hidden'); runSearch(); });
+    document.getElementById('searchGoBtn').addEventListener('click', () => runSearch());
+    document.getElementById('sortSelect').addEventListener('change', e => { state.sort = e.target.value; runSearch(); });
+    document.getElementById('versionSelect').addEventListener('change', e => { state.version = e.target.value; syncFilterRows(); runSearch(); });
+    document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+      state.version = ''; state.loaders.clear(); state.categories.clear(); state.env.clear();
+      document.getElementById('versionSelect').value = ''; syncFilterRows(); runSearch();
+    });
+
+    document.getElementById('quickPlayBtn').addEventListener('click', triggerLaunch);
+    document.getElementById('toggleConsoleBtn').addEventListener('click', () => document.getElementById('consoleDrawer').classList.toggle('hidden'));
+    document.getElementById('closeConsoleBtn').addEventListener('click', () => document.getElementById('consoleDrawer').classList.add('hidden'));
+    document.getElementById('clearConsoleBtn').addEventListener('click', () => { document.getElementById('consoleLog').textContent = ''; });
+
+    ['railNewInstanceBtn', 'libNewInstBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => {
+      document.getElementById('newInstRam').value = state.defaultRam;
+      document.getElementById('newInstRamLabel').textContent = `${state.defaultRam} МБ`;
+      openModal('newInstanceModal');
+    }));
+    document.getElementById('newInstRam').addEventListener('input', e => { document.getElementById('newInstRamLabel').textContent = `${e.target.value} МБ`; });
+    document.getElementById('confirmNewInstBtn').addEventListener('click', () => {
+      const version = document.getElementById('newInstVersion').value;
+      const name = document.getElementById('newInstName').value.trim() || `Minecraft ${version}`;
+      const loader = document.getElementById('newInstLoader').value;
+      const ram = Number(document.getElementById('newInstRam').value);
+      const id = 'inst-' + Date.now();
+      state.instances.unshift({ id, name, version, loader, ram, mods: [], lastPlayed: 'Новый' });
+      state.selectedInstanceId = id;
+      document.getElementById('newInstName').value = '';
+      persistState(); renderInstances(); closeModal('newInstanceModal');
+      showToast(`Создан профиль "${name}"`);
+    });
+
+    document.querySelectorAll('[data-close-modal]').forEach(b => b.addEventListener('click', () => closeModal(b.dataset.closeModal)));
+
+    const nick = document.getElementById('nicknameInput');
+    nick.value = state.nickname;
+    nick.addEventListener('input', () => { state.nickname = nick.value.trim() || 'koch_player'; persistState(); });
+    const ram = document.getElementById('defaultRamSlider');
+    ram.value = state.defaultRam;
+    document.getElementById('defaultRamVal').textContent = `${state.defaultRam} МБ`;
+    ram.addEventListener('input', () => { state.defaultRam = Number(ram.value); document.getElementById('defaultRamVal').textContent = `${state.defaultRam} МБ`; persistState(); });
+
+    // === Global Click Ripple Effect ===
+    document.addEventListener('pointerdown', (e) => {
+      if (document.body.classList.contains('no-anim')) return;
+      const btn = e.target.closest('.btn-accent, .btn-soft, .rail-btn, .tab-pill, .preset-btn');
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const dot = document.createElement('span');
+      dot.className = 'ripple-dot';
+      dot.style.left = `${e.clientX - rect.left}px`;
+      dot.style.top = `${e.clientY - rect.top}px`;
+      btn.appendChild(dot);
+      setTimeout(() => dot.remove(), 500);
+    });
+
+    // === Animations Toggle ===
+    let animEnabled = true;
+    try { animEnabled = localStorage.getItem('koch_anim_enabled') !== 'false'; } catch (_) {}
+    function syncAnimToggle() {
+      document.body.classList.toggle('no-anim', !animEnabled);
+      const b = document.getElementById('toggleAnimBtn');
+      if (b) {
+        b.textContent = animEnabled ? 'Вкл' : 'Выкл';
+        b.className = animEnabled ? 'btn-accent rounded-lg px-3 py-1.5 text-xs' : 'btn-soft rounded-lg px-3 py-1.5 text-xs font-semibold';
+      }
+    }
+    const toggleAnimBtn = document.getElementById('toggleAnimBtn');
+    if (toggleAnimBtn) {
+      toggleAnimBtn.addEventListener('click', () => {
+        animEnabled = !animEnabled;
+        try { localStorage.setItem('koch_anim_enabled', String(animEnabled)); } catch (_) {}
+        syncAnimToggle();
+        showToast(animEnabled ? 'Анимации включены' : 'Анимации выключены');
+      });
+    }
+    syncAnimToggle();
+
+    // === i18n (Russian & English) ===
+    const I18N = {
+      ru: {
+        play: 'Играть', stop: 'Стоп', launching: 'Запуск...', colors: 'Цвета', colors_title: 'Сменить цвета интерфейса',
+        tab_mod: 'Моды', tab_modpack: 'Модпаки', tab_resourcepack: 'Ресурспаки', tab_shader: 'Шейдеры', tab_datapack: 'Датапаки',
+        game_versions: 'Версии игры', loaders: 'Загрузчики', categories: 'Категории', environment: 'Среда',
+        reset_filters: 'Сбросить фильтры', sort_by: 'Сортировка', search: 'Найти',
+        search_ph: 'Поиск модов, модпаков, шейдеров...', filters: 'Фильтры',
+        jump_back: 'Недавние сборки', all_instances: 'Все сборки →', open_discover: 'Открыть поиск',
+        customize_colors: 'Настроить цвета', all_ver_banner: 'Все версии Minecraft',
+        library: 'Библиотека', lib_sub: 'Ваши сборки Minecraft с автоподбором Java 8 / 16 / 17 / 21 / 25.',
+        create_inst: '+ Новый профиль', ui_colors: 'Цвета интерфейса', ui_colors_sub: 'Выберите готовый пресет или настройте каждый цвет вручную.',
+        reset: 'Сбросить', profile_java: 'Профиль и Java', nickname: 'Никнейм (оффлайн)', default_ram: 'RAM по умолчанию',
+        anim_title: 'Анимации интерфейса', anim_sub: 'Плавные переходы окон, волны при клике и появление карточек',
+        all_versions_opt: 'Все версии', clear: 'Очистить', hide: 'Скрыть',
+        palette_title: 'Палитра интерфейса', palette_sub: 'Меняет цвета всего лаунчера мгновенно и сохраняет выбор.',
+        reset_default: 'Сбросить (голубо-розовый)', done: 'Готово', create_inst_title: 'Новый профиль',
+        install_to_inst: 'Установить в профиль', cancel: 'Отмена', create: 'Создать',
+        lang_title: 'Язык лаунчера', lang_sub: 'Переключение интерфейса между русским и английским.',
+        sort_rel: 'По релевантности', sort_dl: 'По скачиваниям', sort_fol: 'По подписчикам', sort_new: 'Новые', sort_upd: 'Обновлённые',
+        on: 'Вкл', off: 'Выкл', snow_title: 'Снег в интерфейсе', snow_sub: 'Мягкие падающие снежинки поверх фона лаунчера', install: 'Установить', installed: 'Установлено',
+        no_projects: 'Ничего не найдено', no_projects_sub: 'Попробуйте изменить запрос или фильтр версий.',
+      },
+      en: {
+        play: 'Play', stop: 'Stop', launching: 'Launching...', colors: 'Colors', colors_title: 'Customize interface colors',
+        tab_mod: 'Mods', tab_modpack: 'Modpacks', tab_resourcepack: 'Resource Packs', tab_shader: 'Shaders', tab_datapack: 'Data Packs',
+        game_versions: 'Game versions', loaders: 'Loaders', categories: 'Categories', environment: 'Environment',
+        reset_filters: 'Reset filters', sort_by: 'Sort by', search: 'Search',
+        search_ph: 'Search mods, modpacks, shaders...', filters: 'Filters',
+        jump_back: 'Jump back in', all_instances: 'All instances →', open_discover: 'Open Discover',
+        customize_colors: 'Customize colors', all_ver_banner: 'All Minecraft versions',
+        library: 'Library', lib_sub: 'Your Minecraft instances with auto Java 8 / 16 / 17 / 21 / 25.',
+        create_inst: '+ Create instance', ui_colors: 'Interface colors', ui_colors_sub: 'Pick a preset or customize every color manually.',
+        reset: 'Reset', profile_java: 'Profile & Java', nickname: 'Nickname (offline)', default_ram: 'Default RAM',
+        anim_title: 'Interface animations', anim_sub: 'Smooth view transitions, click ripples and card entrances',
+        all_versions_opt: 'All versions', clear: 'Clear', hide: 'Hide',
+        palette_title: 'Color palette', palette_sub: 'Changes launcher colors instantly and saves your choice.',
+        reset_default: 'Reset (blue-pink)', done: 'Done', create_inst_title: 'Create instance',
+        install_to_inst: 'Install to instance', cancel: 'Cancel', create: 'Create',
+        lang_title: 'Launcher language', lang_sub: 'Switch interface language between Russian and English.',
+        sort_rel: 'Relevance', sort_dl: 'Downloads', sort_fol: 'Follows', sort_new: 'Newest', sort_upd: 'Updated',
+        on: 'On', off: 'Off', snow_title: 'Snow effect', snow_sub: 'Soft falling snowflakes across the launcher interface', install: 'Install', installed: 'Installed',
+        no_projects: 'No projects found', no_projects_sub: 'Try adjusting your search or version filter.',
+      }
+    };
+
+    let currentLang = 'ru';
+    try { currentLang = localStorage.getItem('koch_lang') || 'ru'; } catch (_) {}
+
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || I18N.ru[key] || key;
+    }
+
+    function applyLang(lang) {
+      currentLang = lang === 'en' ? 'en' : 'ru';
+      document.documentElement.lang = currentLang;
+      try { localStorage.setItem('koch_lang', currentLang); } catch (_) {}
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        el.textContent = t(el.dataset.i18n);
+      });
+      document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+        el.placeholder = t(el.dataset.i18nPh);
+      });
+      document.querySelectorAll('[data-i18n-title]').forEach(el => {
+        el.title = t(el.dataset.i18nTitle);
+      });
+      const topLangBtn = document.getElementById('langToggleTopBtn');
+      if (topLangBtn) topLangBtn.textContent = currentLang.toUpperCase();
+      document.querySelectorAll('[data-set-lang]').forEach(b => {
+        const on = b.dataset.setLang === currentLang;
+        b.className = on ? 'lang-btn btn-accent rounded-xl px-3.5 py-2 text-xs font-bold' : 'lang-btn btn-soft rounded-xl px-3.5 py-2 text-xs font-bold';
+      });
+      const animBtn = document.getElementById('toggleAnimBtn');
+      if (animBtn) animBtn.textContent = animEnabled ? t('on') : t('off');
+      const snowBtn = document.getElementById('toggleSnowBtn');
+      if (snowBtn) snowBtn.textContent = snowEnabled ? t('on') : t('off');
+      if (typeof syncPlayBtnLabel === 'function') syncPlayBtnLabel();
+    }
+
+    document.getElementById('langToggleTopBtn').addEventListener('click', () => {
+      applyLang(currentLang === 'ru' ? 'en' : 'ru');
+      showToast(currentLang === 'ru' ? 'Язык: Русский' : 'Language: English');
+    });
+    document.querySelectorAll('[data-set-lang]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyLang(btn.dataset.setLang);
+        showToast(currentLang === 'ru' ? 'Язык: Русский' : 'Language: English');
+      });
+    });
+
+    // === Ambient Snow Effect (On/Off toggle + localStorage) ===
+    let snowEnabled = true;
+    try { snowEnabled = localStorage.getItem('koch_snow_enabled') !== 'false'; } catch (_) {}
+    const snowCanvas = document.getElementById('snowCanvas');
+    const snowCtx = snowCanvas ? snowCanvas.getContext('2d') : null;
+    let snowRaf = null;
+    let flakes = [];
+
+    function resizeSnow() {
+      if (!snowCanvas) return;
+      snowCanvas.width = window.innerWidth;
+      snowCanvas.height = window.innerHeight;
+      const target = Math.min(85, Math.max(35, Math.floor((window.innerWidth * window.innerHeight) / 18000)));
+      while (flakes.length < target) {
+        flakes.push({
+          x: Math.random() * snowCanvas.width,
+          y: Math.random() * snowCanvas.height,
+          r: 1.0 + Math.random() * 2.4,
+          vy: 0.45 + Math.random() * 0.95,
+          vx: (Math.random() - 0.5) * 0.45,
+          phase: Math.random() * Math.PI * 2,
+          alpha: 0.25 + Math.random() * 0.5,
+        });
+      }
+      if (flakes.length > target) flakes.length = target;
+    }
+
+    function tickSnow() {
+      if (!snowEnabled || !snowCtx || !snowCanvas) {
+        snowRaf = null;
+        return;
+      }
+      const w = snowCanvas.width;
+      const h = snowCanvas.height;
+      snowCtx.clearRect(0, 0, w, h);
+      const isLight = hexLuminance(state.themeVars.base) > 0.55;
+      const baseRgb = isLight ? '100, 145, 200' : '235, 244, 255';
+      for (let i = 0; i < flakes.length; i++) {
+        const f = flakes[i];
+        f.phase += 0.015;
+        f.y += f.vy;
+        f.x += f.vx + Math.sin(f.phase) * 0.3;
+        if (f.y > h + 6) { f.y = -6; f.x = Math.random() * w; }
+        if (f.x > w + 6) f.x = -6;
+        if (f.x < -6) f.x = w + 6;
+        snowCtx.beginPath();
+        snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        snowCtx.fillStyle = `rgba(${baseRgb}, ${f.alpha})`;
+        snowCtx.fill();
+      }
+      snowRaf = requestAnimationFrame(tickSnow);
+    }
+
+    function syncSnowToggle() {
+      const b = document.getElementById('toggleSnowBtn');
+      if (b) {
+        b.textContent = snowEnabled ? t('on') : t('off');
+        b.className = snowEnabled ? 'btn-accent rounded-lg px-3 py-1.5 text-xs' : 'btn-soft rounded-lg px-3 py-1.5 text-xs font-semibold';
+      }
+      if (snowCanvas) snowCanvas.style.display = snowEnabled ? 'block' : 'none';
+      if (snowEnabled) {
+        resizeSnow();
+        if (snowRaf === null) tickSnow();
+      } else {
+        if (snowRaf !== null) { cancelAnimationFrame(snowRaf); snowRaf = null; }
+        if (snowCtx && snowCanvas) snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+      }
+    }
+
+    window.addEventListener('resize', () => { if (snowEnabled) resizeSnow(); });
+    const toggleSnowBtn = document.getElementById('toggleSnowBtn');
+    if (toggleSnowBtn) {
+      toggleSnowBtn.addEventListener('click', () => {
+        snowEnabled = !snowEnabled;
+        try { localStorage.setItem('koch_snow_enabled', String(snowEnabled)); } catch (_) {}
+        syncSnowToggle();
+        showToast(snowEnabled
+          ? (currentLang === 'ru' ? 'Снег включён' : 'Snow enabled')
+          : (currentLang === 'ru' ? 'Снег выключен' : 'Snow disabled'));
+      });
+    }
+
+    // === Custom Frameless Window Controls (Tauri v2) ===
+    function getTauriWin() {
+      try {
+        return window.__TAURI__ && window.__TAURI__.window && window.__TAURI__.window.getCurrentWindow
+          ? window.__TAURI__.window.getCurrentWindow()
+          : null;
+      } catch (_) { return null; }
+    }
+    const winMinBtn = document.getElementById('winMinBtn');
+    const winMaxBtn = document.getElementById('winMaxBtn');
+    const winCloseBtn = document.getElementById('winCloseBtn');
+    if (winMinBtn) winMinBtn.addEventListener('click', () => {
+      const w = getTauriWin();
+      if (w) w.minimize(); else showToast(currentLang === 'ru' ? 'Свернуть (работает в .exe)' : 'Minimize (works in .exe)');
+    });
+    if (winMaxBtn) winMaxBtn.addEventListener('click', () => {
+      const w = getTauriWin();
+      if (w) w.toggleMaximize(); else showToast(currentLang === 'ru' ? 'Развернуть (работает в .exe)' : 'Maximize (works in .exe)');
+    });
+    if (winCloseBtn) winCloseBtn.addEventListener('click', () => {
+      const w = getTauriWin();
+      if (w) w.close(); else showToast(currentLang === 'ru' ? 'Закрыть (работает в .exe)' : 'Close (works in .exe)');
+    });
+
+    // === Boot ===
+    applyTheme(state.themeVars, state.activeThemeId);
+    renderThemeControls();
+    applyLang(currentLang);
+    syncSnowToggle();
+    initFiltersUI();
+    syncFilterRows();
+    renderInstances();
+    logConsole('koch launcher (Modrinth UI + Rust/Tauri core) ready • 1.20–26.3');
+    runSearch();
+  </script>
+</body>
+</html>
